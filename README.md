@@ -113,6 +113,9 @@ so don't rely on it for one.
 Not affiliated with Arcadyan, Telstra, Quectel or Skyworks. If you try it on your AW1000, let
 me know how it went in an issue. Pull requests are welcome.
 
+If this got your phone line working and you want to help, you can
+[sponsor me on GitHub](https://github.com/sponsors/Perz3us). It goes towards test hardware and SIMs.
+
 ## License
 
 Copyright (C) 2026 perz3us. Licensed under GPL-2.0, see [LICENSE](LICENSE).

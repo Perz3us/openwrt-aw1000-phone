@@ -2,8 +2,13 @@
 'require view';
 'require fxs.tabs';
 'require form';
+'require uci';
 
 return view.extend({
+	load: function() {
+		return uci.load('fxs');
+	},
+
 	render: function() {
 		var m, s, o;
 
@@ -36,6 +41,10 @@ return view.extend({
 		o = s.option(form.Value, 'number', _('Number'));
 		o.placeholder = '0771234567';
 		o.rmempty = false;
+		uci.sections('fxs', 'contact').forEach(function(c) {
+			if (c.number)
+				o.value(c.number, c.name ? '%s (%s)'.format(c.name, c.number) : c.number);
+		});
 		o.validate = function(section_id, value) {
 			return /^\+?[0-9]{3,20}$/.test(value || '') ? true : _('Enter a phone number');
 		};

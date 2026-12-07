@@ -58,6 +58,7 @@ var css = '\
 .fxs-stat .l { opacity: .75; }\
 .fxs-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }\
 .fxs-bar input, .fxs-bar select { width: auto; min-width: 0; }\
+.fxs-bar.fxs-custom:not(.open) { display: none; }\
 .fxs-pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }\
 .fxs-in { color: #2e8b3e; }\
 .fxs-out { color: #3a7bd5; }\
@@ -66,15 +67,16 @@ var css = '\
 .fxs-rec audio { max-width: 100%; height: 32px; }\
 .fxs-day .td { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; opacity: .65; padding-top: 14px !important; text-align: left !important; }\
 @media (max-width: 600px) {\
-.fxs-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\
-.fxs-stat { padding: 8px 10px; }\
-.fxs-stat .n { font-size: 1.4em; }\
-.fxs-stat .l { font-size: .85em; }\
-.fxs-bar > .btn { flex: 1 1 20%; }\
+.fxs-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }\
+.fxs-stat { padding: 6px 4px; text-align: center; }\
+.fxs-stat .n { font-size: 1.2em; }\
+.fxs-stat .l { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\
+.fxs-bar > .btn { flex: 1 1 0; min-width: 0; padding: 0 4px !important; }\
 .fxs-bar > span { flex: 0 0 44px; }\
 .fxs-bar > input[type="date"] { flex: 1 1 calc(100% - 60px); min-width: 0; }\
-.fxs-bar > input[type="search"] { flex: 1 1 100%; width: 100%; }\
-.fxs-bar > select { flex: 1 1 100%; width: 100%; }\
+.fxs-bar > input[type="search"] { flex: 1 1 50%; width: auto; }\
+.fxs-bar > select { flex: 1 1 35%; width: auto; }\
+.fxs-bar > .cbi-button-action, .fxs-bar > .cbi-button-negative { flex: 1 1 40%; }\
 .fxs-calls .td:nth-child(2) { order: -1; flex-basis: 100% !important; font-size: 1.1em; font-weight: 600; padding-bottom: 0 !important; }\
 .fxs-calls .td:nth-child(1) { flex-basis: 100% !important; opacity: .7; padding-top: 0 !important; }\
 .fxs-calls .td:nth-child(3), .fxs-calls .td:nth-child(5) { flex: 0 1 auto !important; }\
@@ -278,7 +280,9 @@ return view.extend({
 	},
 
 	recBlob: function(f) {
-		return fs.read_direct(f.path, 'blob');
+		return fs.read_direct(f.path, 'blob').then(function(b) {
+			return new Blob([ b ], { type: 'audio/wav' });
+		});
 	},
 
 	playRec: function(f, box) {
@@ -648,6 +652,7 @@ return view.extend({
 			return E('button', { 'class': 'btn cbi-button', 'click': L.bind(this.setRange, this, days) }, label);
 		}.bind(this);
 
+		var custom;
 		var view = E([], [
 			E('style', css),
 			E('h2', _('Call history')),
@@ -659,6 +664,12 @@ return view.extend({
 					range(_('7 days'), 7),
 					range(_('30 days'), 30),
 					range(_('All'), null),
+					E('button', { 'class': 'btn cbi-button', 'aria-expanded': 'false', 'click': function() {
+						var open = custom.classList.toggle('open');
+						this.setAttribute('aria-expanded', String(open));
+					} }, _('Custom'))
+				]),
+				custom = E('div', { 'class': 'fxs-bar fxs-custom' }, [
 					E('span', _('From')), this.from,
 					E('span', _('To')), this.to
 				]),

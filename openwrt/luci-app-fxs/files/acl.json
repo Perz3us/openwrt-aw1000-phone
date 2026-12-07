@@ -23,7 +23,7 @@
 				"/tmp/fxs-restore.json": [ "write" ]
 			},
 			"ubus": {
-				"fxs": [ "clear_guard", "set_enabled", "ring_test", "ring", "click_call", "restore", "set_sip", "clear_history", "delete_calls", "forward_set", "ussd", "ussd_end", "set_sip_vpn", "sip_qr", "rec_keep", "rec_delete", "quiet_set", "quiet_seen", "update_install", "history_seen", "add_number" ]
+				"fxs": [ "clear_guard", "set_enabled", "ring_test", "ring", "click_call", "restore", "set_sip", "clear_history", "delete_calls", "forward_set", "ussd", "ussd_end", "set_sip_vpn", "sip_qr", "rec_keep", "rec_delete", "rec_move", "quiet_set", "quiet_seen", "update_install", "history_seen", "add_number" ]
 			},
 			"uci": [ "fxs" ]
 		}

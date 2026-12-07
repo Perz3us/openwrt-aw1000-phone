@@ -719,7 +719,8 @@ static void apply_bridge(struct fxsd *d)
 		op_log(d, "hangup", "");
 		d->sipout = 0;
 	}
-	if (want == 2)
+	/* early media plays while the far end still rings, so wait for the answer */
+	if (want == 2 && voip_snap()->st != VS_EARLY)
 		rec_begin(d, REC_SRC_SIP, voip_snap()->number);
 }
 
@@ -1843,6 +1844,8 @@ static void poll_modem(struct fxsd *d, unsigned long now)
 			apply_bridge(d);
 			write_state(d);
 		}
+		if (sip && v->st != VS_EARLY)
+			rec_begin(d, REC_SRC_SIP, v->number);
 		return;
 	}
 	if (modem_at("AT+CLCC", r, sizeof(r)) || !strstr(r, "OK"))

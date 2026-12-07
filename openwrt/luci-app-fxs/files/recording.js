@@ -4,8 +4,10 @@
 'require form';
 'require rpc';
 'require uci';
+'require ui';
 
 var callRec = rpc.declare({ object: 'fxs', method: 'rec_status' });
+var callRecMove = rpc.declare({ object: 'fxs', method: 'rec_move' });
 
 function mb(bytes) {
 	return (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0) + ' MB';
@@ -31,7 +33,25 @@ return view.extend({
 			lines.push(_('No USB stick found, saving to the router\'s own storage. %s free there.').format(mb((st.flash_free_mb || 0) * 1048576)));
 		if (st.limit)
 			lines.push(_('%s of %s used by recordings, %d recordings, %d kept.').format(mb(st.used || 0), mb(st.limit), files.length, kept));
-		return E('div', {}, lines.map(function(l) { return E('p', {}, l); }));
+		return E('div', {}, lines.map(function(l) { return E('p', {}, l); }).concat(this.moveButton(st)));
+	},
+
+	moveButton: function(st) {
+		var left = (st.files || []).filter(function(f) { return !f.usb; }).length;
+
+		if (!left || !(st.usb_present || (st.want && !st.missing && /^\/mnt\//.test(st.dir || ''))))
+			return [];
+		return E('p', {}, [
+			E('span', {}, _('%d recordings are on the router. ').format(left)),
+			E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, function() {
+				return callRecMove().then(function(r) {
+					if (!r || !r.result)
+						return ui.addNotification(null, E('p', _('No USB stick or drive found to move them to.')), 'warning');
+					ui.addNotification(null, E('p', _('Moved %d recordings to %s.').format(r.moved, r.dir)), 'info');
+					window.setTimeout(function() { location.reload(); }, 1500);
+				});
+			}) }, _('Move to USB'))
+		]);
 	},
 
 	warnings: function(st) {

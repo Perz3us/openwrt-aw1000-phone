@@ -605,6 +605,31 @@ rec_delete() {
 	result 1
 }
 
+rec_move() {
+	local d m f n=0
+
+	d=$(sed -n 's/^dir=//p' "$REC_STATE" 2>/dev/null)
+	case "$d" in
+	/mnt/*) ;;
+	*)
+		m=$(usb_mount)
+		[ -n "$m" ] || { result 0 nousb; return; }
+		d="$m/phone-recordings"
+		;;
+	esac
+	mkdir -p "$d" || { result 0 nousb; return; }
+	for f in "$REC_FLASH"/*.wav; do
+		[ -f "$f" ] || continue
+		rec_busy "${f##*/}" && continue
+		cp "$f" "$d/" && { [ ! -f "$f.keep" ] || cp "$f.keep" "$d/"; } && rm -f "$f" "$f.keep" && n=$((n + 1))
+	done
+	json_init
+	json_add_boolean result 1
+	json_add_int moved "$n"
+	json_add_string dir "$d"
+	json_dump
+}
+
 vpn_devices() {
 	{
 		ls /sys/class/net 2>/dev/null | grep -E '^(wg|tailscale|tun|zt)'
@@ -781,7 +806,7 @@ ussd() {
 
 case "$1" in
 list)
-	echo '{ "add_number": { "kind": "", "name": "", "number": "" }, "badges": {}, "history_seen": {}, "update_check": {}, "update_install": {}, "quiet_set": { "minutes": 0 }, "quiet_status": {}, "quiet_seen": {}, "rec_status": {}, "rec_keep": { "name": "", "keep": true }, "rec_delete": { "name": "" }, "sip_vpn_status": {}, "set_sip_vpn": { "enabled": true, "interface": "" }, "sip_qr": { "phone": "" }, "mqtt_status": {}, "forward_get": { "reason": "" }, "forward_set": { "reason": "", "number": "", "seconds": "" }, "ussd": { "code": "", "reply": "" }, "ussd_end": {}, "sip_services": {}, "set_sip": { "enabled": true, "name": "" }, "status": {}, "version": {}, "calls": {}, "history": {}, "delete_calls": { "lines": [] }, "clear_history": {},"clear_guard": {}, "set_enabled": { "enabled": true }, "ring_test": {}, "ring": { "seconds": 10 }, "click_call": { "number": "" }, "backup": {}, "restore": {} }'
+	echo '{ "add_number": { "kind": "", "name": "", "number": "" }, "badges": {}, "history_seen": {}, "update_check": {}, "update_install": {}, "quiet_set": { "minutes": 0 }, "quiet_status": {}, "quiet_seen": {}, "rec_status": {}, "rec_keep": { "name": "", "keep": true }, "rec_delete": { "name": "" }, "rec_move": {}, "sip_vpn_status": {}, "set_sip_vpn": { "enabled": true, "interface": "" }, "sip_qr": { "phone": "" }, "mqtt_status": {}, "forward_get": { "reason": "" }, "forward_set": { "reason": "", "number": "", "seconds": "" }, "ussd": { "code": "", "reply": "" }, "ussd_end": {}, "sip_services": {}, "set_sip": { "enabled": true, "name": "" }, "status": {}, "version": {}, "calls": {}, "history": {}, "delete_calls": { "lines": [] }, "clear_history": {},"clear_guard": {}, "set_enabled": { "enabled": true }, "ring_test": {}, "ring": { "seconds": 10 }, "click_call": { "number": "" }, "backup": {}, "restore": {} }'
 	;;
 call)
 	case "$2" in
@@ -818,6 +843,7 @@ call)
 	rec_status) rec_status ;;
 	rec_keep) rec_keep ;;
 	rec_delete) rec_delete ;;
+	rec_move) rec_move ;;
 	sip_vpn_status) sip_vpn_status ;;
 	set_sip_vpn) set_sip_vpn ;;
 	sip_qr) sip_qr ;;

@@ -63,18 +63,33 @@ function addNav(tries) {
 				a.textContent);
 		}));
 	menu.insertBefore(E('div', { 'class': 'fxs-navwrap' }, nav), menu.firstChild);
+	fitTabs();
+	window.addEventListener('resize', fitTabs);
+}
+
+function fitTabs() {
+	var ul = document.querySelector('#tabmenu > .tabs');
+
+	if (!ul)
+		return;
+	document.body.classList.remove('fxs-narrow');
+	document.body.classList.toggle('fxs-narrow', ul.scrollWidth > ul.clientWidth + 1);
 }
 
 var css = '\
 .fxs-navwrap { display: none; }.fxs-badge { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #e5534b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; }\
 .fxs-actions { display: flex; flex-wrap: wrap; gap: 8px; }\
+.fxs-narrow.fxs-app #tabmenu > .tabs { display: none !important; }\
+.fxs-narrow.fxs-app .fxs-navwrap { display: block; position: relative; max-width: 360px; margin-bottom: 12px; }\
+.fxs-narrow.fxs-app .fxs-navwrap::after { content: "\\25BE"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 16px; opacity: .8; }\
+.fxs-narrow.fxs-app .fxs-nav { display: block; width: 100%; height: 42px; padding: 0 40px 0 14px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); background-image: none !important; }\
 @media (max-width: 600px) {\
 .fxs-app #tabmenu > .tabs { display: none !important; }\
 .fxs-app .fxs-navwrap { display: block; position: relative; }\
 .fxs-app .fxs-navwrap::after { content: "\\25BE"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 16px; opacity: .8; }\
 .fxs-app .fxs-nav { display: block; width: 100%; height: 46px; padding: 0 40px 0 14px; font-size: 16px; font-weight: 600; border-radius: 12px; border: 1px solid rgba(128,128,128,.35); background-image: none !important; }\
 .fxs-app #view { gap: 12px; }\
-.fxs-app #view > h2, .fxs-app #view > div > h2 { font-size: 18px; padding: 12px 16px; border-radius: 12px; }\
+.fxs-app #view > h2, .fxs-app #view > div > h2 { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; margin: 0; }\
 .fxs-app #view .cbi-map-descr { padding: 0 16px; font-size: 13px; line-height: 1.5; }\
 .fxs-app #view .cbi-section { border-radius: 12px; border: 1px solid rgba(128,128,128,.2); overflow: hidden; margin: 0; }\
 .fxs-app #view .cbi-section:not([id]) { padding-bottom: 16px; }\
@@ -82,7 +97,7 @@ var css = '\
 .fxs-app #view .cbi-section:not([id]) > :not(h3) { margin-left: 16px; margin-right: 16px; }\
 .fxs-app #view .cbi-section:not([id]) > :first-child:not(h3) { margin-top: 16px; }\
 .fxs-app #view .cbi-section:not([id]) > p { padding: 0; margin-top: 0; margin-bottom: 12px; }\
-.fxs-app #view .cbi-section:not([id]) > .table { width: auto; }\
+.fxs-app #view .cbi-section:not([id]) > .table { width: auto !important; }\
 .fxs-app #view .cbi-value-description { font-size: 12.5px; line-height: 1.45; }\
 .fxs-app #view .cbi-section-node-tabbed, .fxs-app #view .cbi-section-node-tabbed > div { margin-left: 0 !important; margin-right: 0 !important; }\
 .fxs-app #view .cbi-section:not([id]) > h3:not(:first-child) { margin-top: 16px; }\

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 (2026-12-07)
+
+- Speed dial numbers can be picked from the phonebook (#19)
+- Call recordings download as .wav files (#19)
+- Move to USB button on the Call recording page for recordings left on the router (#19)
+- SIP calls are recorded from when they are answered, not while the other side is still ringing (#19). Not yet checked on a real call
+- Fixed the Block button going off the screen in the call history on phones (#19)
+- Call history on phones is shorter: the counts fit on one line and the date fields show after tapping Custom
+- The page tabs turn into a menu on screens where they do not fit
+- The kernel module is still 0.4.0
+
 ## 0.10.0 (2026-11-22)
 
 - The LuCI pages are redone for phones, with a page menu instead of the tab row
