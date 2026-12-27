@@ -126,7 +126,7 @@ return view.extend({
 			E('div', { 'class': 'cbi-section' }, [
 			E('h3', _('Call forwarding')),
 			E('p', { 'class': 'cbi-section-descr' }, _('The network keeps this setting on your SIM, so it also applies to calls for SIP phones. Your network may charge for forwarded calls. This needs support from your modem, SIM and mobile network, so it does not work on every connection.')),
-			E('table', { 'class': 'table fxs-table' }, [
+			E('table', { 'class': 'table fxs-table fxs-forward' }, [
 				E('tr', { 'class': 'tr table-titles' }, [
 					E('th', { 'class': 'th left' }, _('Forward')),
 					E('th', { 'class': 'th left' }, _('Now')),

@@ -45,9 +45,16 @@ static int put(const int16_t *caller, const int16_t *house, int n)
 				want = (max_data - written) & ~(chans * 2 - 1);
 				limit_hit = 1;
 			}
-			if (want > 0 && write(fd, out, want) != want)
-				return -1;
-			written += want;
+			for (ssize_t done = 0; done < want;) {
+				ssize_t nbytes = write(fd, (char *)out + done, want - done);
+
+				if (nbytes < 0 && errno == EINTR)
+					continue;
+				if (nbytes <= 0)
+					return -1;
+				done += nbytes;
+				written += nbytes;
+			}
 			if (limit_hit)
 				return -1;
 			k = 0;

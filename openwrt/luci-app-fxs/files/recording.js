@@ -37,7 +37,7 @@ return view.extend({
 	},
 
 	moveButton: function(st) {
-		var left = (st.files || []).filter(function(f) { return !f.usb; }).length;
+		var left = (st.files || []).filter(function(f) { return !f.usb && !(+st.active && st.last == f.name); }).length;
 
 		if (!left || !(st.usb_present || (st.want && !st.missing && /^\/mnt\//.test(st.dir || ''))))
 			return [];
@@ -47,6 +47,8 @@ return view.extend({
 				return callRecMove().then(function(r) {
 					if (!r || !r.result)
 						return ui.addNotification(null, E('p', _('No USB stick or drive found to move them to.')), 'warning');
+					if (r.failed)
+						return ui.addNotification(null, E('p', _('Moved %d recordings. Could not move %d. Check the drive for duplicate names and free space.').format(r.moved, r.failed)), 'warning');
 					ui.addNotification(null, E('p', _('Moved %d recordings to %s.').format(r.moved, r.dir)), 'info');
 					window.setTimeout(function() { location.reload(); }, 1500);
 				});
@@ -70,10 +72,9 @@ return view.extend({
 		var st = data[1] || {}, m, s, o;
 
 		m = new form.Map('fxs', _('Call recording'),
-			_('Saves answered calls on the RJ11 phone and on SIP phones, so you can play them back from the call history. Calls that were not answered are not recorded. The caller is on the left side and your phone on the right.'));
+			E('div', {}, [ E('p', {}, _('Play or download recordings from Call history. Recording starts when a call is answered unless you choose to include SIP ringing.')), this.where(st) ].concat(this.warnings(st))));
 
 		s = m.section(form.NamedSection, 'main', 'fxs');
-		s.description = E('div', {}, [ this.where(st) ].concat(this.warnings(st)));
 
 		o = s.option(form.ListValue, 'rec_mode', _('Record'),
 			_('The numbers below stay saved whichever you pick, so you can switch and come back. Untick a number to pause it without removing it.'));
@@ -82,6 +83,11 @@ return view.extend({
 		o.value('all', _('All calls except Never record'));
 		o.value('chosen', _('Only chosen numbers (Always record)'));
 		o.default = 'off';
+
+		o = s.option(form.Flag, 'rec_early', _('Include SIP ringing'),
+			_('Also record outgoing SIP calls while the other phone rings, even if nobody answers. Leave this off to save only answered calls.'));
+		o.default = '0';
+		o.rmempty = false;
 
 		o = s.option(form.ListValue, 'rec_format', _('Sound'));
 		o.value('stereo', _('Each side separate, about 2 MB a minute'));

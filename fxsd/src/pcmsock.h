@@ -26,6 +26,7 @@ int pcm_to_modem(struct pcm_up *u, int is_wb, int is_native, const int16_t *in, 
 
 int pcmsock_start(const char *path, const char *dev, int wideband, int takes_16k);
 void pcmsock_live(int on);
+void pcmsock_ringback(int on);
 void pcmsock_stop(void);
 void pcmsock_stats(uint32_t st[4]);
 

@@ -38,6 +38,8 @@ function titleOf(r, name) {
 function lineText(r) {
 	if (!r.enabled)
 		return _('Off. SIP phones and apps cannot use the line.');
+	if (r.connected && r.codec && r.codec != 'none')
+		return _('Connected to %s using %s.').format(titleOf(r, r.current), r.codec);
 	if (r.connected)
 		return _('On, connected to %s.').format(titleOf(r, r.current));
 	return _('On, waiting for %s. The RJ11 phone uses the modem directly until then.').format(titleOf(r, r.current));

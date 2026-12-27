@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.1 (2026-12-27)
+
+- Assign speed dial codes directly in the phonebook (#19)
+- Fixed recordings that stopped playing after a few seconds
+- Added a ringback tone when the modem is silent on outgoing SIP calls
+- Leave Include SIP ringing off to skip unanswered calls
+- Move to USB skips active recordings and duplicate filenames
+- Fixed buttons going off screen on phones and kept tabs on desktop
+- The kernel module is still 0.4.0
+
 ## 0.11.0 (2026-12-07)
 
 - Speed dial numbers can be picked from the phonebook (#19)

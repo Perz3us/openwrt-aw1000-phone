@@ -77,7 +77,17 @@ status() {
 	json_add_boolean silent "$silent"
 	json_add_int phone "$phone"
 	json_add_int service "$service"
-	[ "$state" = talking ] && [ "${since:-0}" -gt 0 ] && json_add_int duration $(($(date +%s) - since))
+	if [ "$sipcall" = 1 ]; then
+		local elapsed
+		elapsed=$(tail -n 24 "$CALLS" 2>/dev/null | awk -v now="$(date +%s)" '
+			$2 == "sipdial" || $2 == "hangup" { start = 0 }
+			$2 == "sipanswer" || $2 == "sipin" || $2 == "elsewhere" { start = $1 }
+			END { if (start > 0 && now >= start) print now - start }
+		')
+		[ -n "$elapsed" ] && json_add_int duration "$elapsed"
+	elif [ "$state" = talking ] && [ "${since:-0}" -gt 0 ]; then
+		json_add_int duration $(($(date +%s) - since))
+	fi
 	[ -n "$vbat" ] && json_add_int vbat "$vbat"
 	[ -n "$vline" ] && json_add_int vline "$vline"
 	[ -n "$iloop" ] && json_add_int iloop "$iloop"
@@ -411,6 +421,9 @@ sip_services() {
 	json_add_boolean enabled "$(sip_is_on)"
 	json_add_string current "$(sip_current)"
 	json_add_boolean connected "$connected"
+	if [ "$connected" = 1 ] && [ "$(sip_current)" = modem-sip ]; then
+		json_add_string codec "$(ubus -t 2 call fxs_sip status 2>/dev/null | jsonfilter -q -e '@.codec')"
+	fi
 	json_add_array services
 	for d in "$SIP_ROOT"/*; do
 		[ -f "$d/map" ] || continue
@@ -556,7 +569,10 @@ rec_status() {
 			json_add_string path "$f"
 			json_add_int size "$(wc -c < "$f")"
 			json_add_boolean keep "$([ -f "$f.keep" ] && echo 1 || echo 0)"
-			json_add_boolean usb "$([ "$d" = "$REC_FLASH" ] && echo 0 || echo 1)"
+			case "$d" in
+			/mnt/*) json_add_boolean usb 1 ;;
+			*) json_add_boolean usb 0 ;;
+			esac
 			json_close_object
 		done
 	done
@@ -575,7 +591,7 @@ rec_find() {
 }
 
 rec_busy() {
-	grep -qx "last=$1" "$REC_STATE" 2>/dev/null && grep -qx active=1 "$REC_STATE"
+	grep -Fxq "last=$1" "$REC_STATE" 2>/dev/null && grep -qx 'active=[12]' "$REC_STATE"
 }
 
 rec_keep() {
@@ -606,11 +622,14 @@ rec_delete() {
 }
 
 rec_move() {
-	local d m f n=0
+	local d m f src dest tmp n=0 failed=0
 
 	d=$(sed -n 's/^dir=//p' "$REC_STATE" 2>/dev/null)
 	case "$d" in
-	/mnt/*) ;;
+	/mnt/*)
+		awk -v d="$d" '$2 ~ /^\/mnt\// && (d == $2 || index(d, $2 "/") == 1) { found=1 } END { exit !found }' /proc/mounts ||
+			{ result 0 nousb; return; }
+		;;
 	*)
 		m=$(usb_mount)
 		[ -n "$m" ] || { result 0 nousb; return; }
@@ -618,14 +637,27 @@ rec_move() {
 		;;
 	esac
 	mkdir -p "$d" || { result 0 nousb; return; }
-	for f in "$REC_FLASH"/*.wav; do
-		[ -f "$f" ] || continue
-		rec_busy "${f##*/}" && continue
-		cp "$f" "$d/" && { [ ! -f "$f.keep" ] || cp "$f.keep" "$d/"; } && rm -f "$f" "$f.keep" && n=$((n + 1))
+	for src in $(rec_dirs); do
+		case "$src" in /root/*) ;; *) continue ;; esac
+		for f in "$src"/*.wav; do
+			[ -f "$f" ] || continue
+			rec_busy "${f##*/}" && continue
+			dest="$d/${f##*/}"
+			tmp="$dest.part.$$"
+			if [ ! -e "$dest" ] && cp "$f" "$tmp" &&
+			   { [ ! -f "$f.keep" ] || cp "$f.keep" "$dest.keep"; } &&
+			   mv "$tmp" "$dest" && rm -f "$f" "$f.keep"; then
+				n=$((n + 1))
+			else
+				rm -f "$tmp"
+				failed=$((failed + 1))
+			fi
+		done
 	done
 	json_init
 	json_add_boolean result 1
 	json_add_int moved "$n"
+	json_add_int failed "$failed"
 	json_add_string dir "$d"
 	json_dump
 }

@@ -28,23 +28,6 @@ function markTab(name, text, tries) {
 	o.textContent += ' (' + text + ')';
 }
 
-function showActive(tries) {
-	var li = document.querySelector('#tabmenu .tabs > li.active'),
-	    ul = li && li.parentNode,
-	    a, b;
-
-	if (!li || !ul.clientWidth) {
-		if (tries > 0)
-			window.setTimeout(function() { showActive(tries - 1); }, 100);
-		return;
-	}
-	if (ul.scrollWidth <= ul.clientWidth)
-		return;
-	a = li.getBoundingClientRect();
-	b = ul.getBoundingClientRect();
-	ul.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
-}
-
 function addNav(tries) {
 	var menu = document.getElementById('tabmenu'),
 	    links = menu ? menu.querySelectorAll('.tabs > li > a') : [],
@@ -63,32 +46,32 @@ function addNav(tries) {
 				a.textContent);
 		}));
 	menu.insertBefore(E('div', { 'class': 'fxs-navwrap' }, nav), menu.firstChild);
-	fitTabs();
-	window.addEventListener('resize', fitTabs);
-}
-
-function fitTabs() {
-	var ul = document.querySelector('#tabmenu > .tabs');
-
-	if (!ul)
-		return;
-	document.body.classList.remove('fxs-narrow');
-	document.body.classList.toggle('fxs-narrow', ul.scrollWidth > ul.clientWidth + 1);
 }
 
 var css = '\
 .fxs-navwrap { display: none; }.fxs-badge { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #e5534b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; }\
 .fxs-actions { display: flex; flex-wrap: wrap; gap: 8px; }\
-.fxs-narrow.fxs-app #tabmenu > .tabs { display: none !important; }\
-.fxs-narrow.fxs-app .fxs-navwrap { display: block; position: relative; max-width: 360px; margin-bottom: 12px; }\
-.fxs-narrow.fxs-app .fxs-navwrap::after { content: "\\25BE"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 16px; opacity: .8; }\
-.fxs-narrow.fxs-app .fxs-nav { display: block; width: 100%; height: 42px; padding: 0 40px 0 14px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); background-image: none !important; }\
+.fxs-app #view, .fxs-app #view .cbi-section, .fxs-app #view .cbi-value-field { min-width: 0; overflow-wrap: anywhere; }\
+.fxs-app #view tr[data-sid][hidden] { display: none !important; }\
+.fxs-app #view .fxs-search { display: block; width: min(100%, 380px); margin: 8px 0 16px; }\
+.fxs-app #view .fxs-table .td { white-space: normal; }\
+.fxs-app .fxs-nav { appearance: none; }\
+.fxs-app .fxs-nav, .fxs-app #view input, .fxs-app #view select { box-sizing: border-box; max-width: 100%; }\
+.fxs-app #tabmenu > .tabs { display: block !important; height: auto !important; max-height: none; white-space: normal; text-wrap: balance; }\
+.fxs-app #tabmenu > .tabs > li { display: inline-block; float: none; vertical-align: top; white-space: nowrap; }\
+.fxs-app #tabmenu > .tabs > li > a { padding: 9px 8px; line-height: 1.45; font-size: 14px; }\
+.fxs-app #view .fxs-actions > .btn, .fxs-app #view .fxs-row > .btn { margin: 0; }\
+.fxs-app #view .cbi-value-field :is(.cbi-input-text, .cbi-input-select, .cbi-dropdown, .cbi-dynlist .add-item) { min-width: 0 !important; }\
 @media (max-width: 600px) {\
 .fxs-app #tabmenu > .tabs { display: none !important; }\
 .fxs-app .fxs-navwrap { display: block; position: relative; }\
 .fxs-app .fxs-navwrap::after { content: "\\25BE"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 16px; opacity: .8; }\
 .fxs-app .fxs-nav { display: block; width: 100%; height: 46px; padding: 0 40px 0 14px; font-size: 16px; font-weight: 600; border-radius: 12px; border: 1px solid rgba(128,128,128,.35); background-image: none !important; }\
+}\
+@media (max-width: 820px) {\
 .fxs-app #view { gap: 12px; }\
+.fxs-app #view .cbi-tabmenu { display: flex; flex-wrap: wrap; height: auto; }\
+.fxs-app #view .fxs-row > :is(select, input) { min-width: 0; }\
 .fxs-app #view > h2, .fxs-app #view > div > h2 { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; margin: 0; }\
 .fxs-app #view .cbi-map-descr { padding: 0 16px; font-size: 13px; line-height: 1.5; }\
 .fxs-app #view .cbi-section { border-radius: 12px; border: 1px solid rgba(128,128,128,.2); overflow: hidden; margin: 0; }\
@@ -110,7 +93,15 @@ var css = '\
 .fxs-app #view .btn, .fxs-app .cbi-page-actions .btn, .fxs-app #view .cbi-button { min-height: 42px; border-radius: 10px; }\
 .fxs-actions > .btn { flex: 1 1 0; margin: 0 !important; }\
 .fxs-app .cbi-page-actions { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 10px 16px !important; margin: 0 -1px; background: var(--fxs-bg); border-top: 1px solid rgba(128,128,128,.25); }\
-.fxs-table, .fxs-kv { font-size: 14px !important; }\
+.fxs-app #view :is(.fxs-table, .fxs-kv), .fxs-app #view :is(.fxs-table, .fxs-kv) > tbody { display: block !important; min-width: 0; font-size: 14px !important; }\
+.fxs-app #view :is(.fxs-table, .fxs-kv) .tr { display: flex !important; flex-wrap: wrap; width: 100%; box-sizing: border-box; }\
+.fxs-app #view :is(.fxs-table, .fxs-kv) .table-titles { display: none !important; }\
+.fxs-app #view :is(.fxs-table, .fxs-kv) .td { min-width: 0; max-width: 100%; box-sizing: border-box; }\
+.fxs-app #view .fxs-table .td::before { content: attr(data-title); }\
+.fxs-app #view .fxs-forward .td { flex-basis: 100% !important; }\
+.fxs-app #view .fxs-forward .td:last-child { display: flex; gap: 8px; }\
+.fxs-app #view .fxs-forward .btn { flex: 1; margin: 0; }\
+.fxs-app #view .fxs-forward input[type="number"] { margin-top: 6px; }\
 .fxs-table .tr { padding: 8px 0; column-gap: 12px; border-bottom: 1px solid rgba(128,128,128,.15); }\
 .fxs-table .tr:last-child { border-bottom: 0; }\
 .fxs-table .td { flex: 1 1 40% !important; width: auto !important; text-align: left !important; padding: 4px 0 !important; border: 0 !important; background: transparent !important; }\
@@ -151,7 +142,6 @@ return baseclass.extend({
 		document.body.classList.add('fxs-app');
 		document.body.style.setProperty('--fxs-bg', getComputedStyle(document.body).backgroundColor);
 		addNav(30);
-		showActive(30);
 		L.resolveDefault(callBadges(), {}).then(function(b) {
 			if (b.missed > 0)
 				markTab('history', String(b.missed), 30);

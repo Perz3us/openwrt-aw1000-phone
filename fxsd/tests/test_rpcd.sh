@@ -286,6 +286,11 @@ check "status lists recordings with keep" 'echo "$out" | grep -q "name=20261109-
 printf 'last=20261109-110000-1762686800.wav\nactive=1\n' > /var/run/fxsd.rec.state
 out=$(call rec_delete '{"name":"20261109-110000-1762686800.wav"}')
 check "the recording in progress is not deleted" 'echo "$out" | grep -q "error=busy;" && [ -f /root/phone-recordings/20261109-110000-1762686800.wav ]'
+printf 'last=20261109-110000-1762686800.wav\nactive=2\ndir=/mnt/unplugged/calls\n' > /var/run/fxsd.rec.state
+out=$(call rec_delete '{"name":"20261109-110000-1762686800.wav"}')
+check "a running SIP recording is not deleted" 'echo "$out" | grep -q "error=busy;"'
+out=$(call rec_move)
+check "an unplugged drive is not used" 'echo "$out" | grep -q "error=nousb;" && [ ! -d /mnt/unplugged/calls ]'
 out=$(call rec_delete '{"name":"20261109-104215-1762685535.wav"}')
 check "delete removes the file and its keep mark" 'echo "$out" | grep -q "result=1;" && [ ! -e /root/phone-recordings/20261109-104215-1762685535.wav.keep ] && [ ! -e /root/phone-recordings/20261109-104215-1762685535.wav ]'
 rm -rf /root/phone-recordings /root/secret.wav /var/run/fxsd.rec.state

@@ -46,32 +46,41 @@ var statusText = {
 function statusOf(c) {
 	if (c.via && c.status == 'elsewhere')
 		return _('Answered on %s').format(c.via);
-	if (c.via && c.sip && c.status != 'active')
+	if (c.via && c.sip && c.status == 'answered')
 		return _('Called from %s').format(c.via);
 	return statusText[c.status] || c.status;
 }
 
 var css = '\
+@media (min-width: 821px) {\
+.fxs-app:has(.toolbar-wrapper) #view .fxs-calls .td:last-child { padding-right: 56px !important; }\
+}\
 .fxs-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }\
 .fxs-stat { flex: 1 1 120px; padding: 12px 16px; border: 1px solid rgba(128,128,128,.35); border-radius: 6px; }\
 .fxs-stat .n { font-size: 1.8em; font-weight: bold; line-height: 1.3; }\
 .fxs-stat .l { opacity: .75; }\
+.fxs-stat .short { display: none; }\
 .fxs-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }\
 .fxs-bar input, .fxs-bar select { width: auto; min-width: 0; }\
 .fxs-bar.fxs-custom:not(.open) { display: none; }\
-.fxs-pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }\
+.fxs-pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }\
 .fxs-in { color: #2e8b3e; }\
 .fxs-out { color: #3a7bd5; }\
 .fxs-bad { color: #c0392b; }\
 .fxs-rec { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }\
-.fxs-rec audio { max-width: 100%; height: 32px; }\
+.fxs-rec > span { min-width: 0; max-width: 100%; }\
+.fxs-rec > span:empty { display: none; }\
+.fxs-rec audio { display: block; max-width: 100%; height: 36px; }\
 .fxs-day .td { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; opacity: .65; padding-top: 14px !important; text-align: left !important; }\
-@media (max-width: 600px) {\
-.fxs-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }\
-.fxs-stat { padding: 6px 4px; text-align: center; }\
+@media (max-width: 820px) {\
+.fxs-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }\
+.fxs-stat { padding: 6px 0; text-align: center; }\
+.fxs-stat .short { display: block; }\
+.fxs-stat .long { display: none; }\
 .fxs-stat .n { font-size: 1.2em; }\
 .fxs-stat .l { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\
-.fxs-bar > .btn { flex: 1 1 0; min-width: 0; padding: 0 4px !important; }\
+.fxs-bar > .btn { flex: 1 1 auto; min-width: 0; padding: 0 6px !important; }\
+.fxs-pager > span { flex: 1 1 auto; }\
 .fxs-bar > span { flex: 0 0 44px; }\
 .fxs-bar > input[type="date"] { flex: 1 1 calc(100% - 60px); min-width: 0; }\
 .fxs-bar > input[type="search"] { flex: 1 1 50%; width: auto; }\
@@ -87,7 +96,10 @@ var css = '\
 .fxs-calls .td:nth-child(6) { flex: 1 1 100% !important; display: flex !important; flex-wrap: wrap; gap: 6px; padding-top: 4px !important; }\
 .fxs-calls .td:nth-child(6) > .btn { flex: 1 1 auto; margin: 0 !important; }\
 .fxs-calls .td:nth-child(6) > .fxs-rec { flex-basis: 100%; }\
-.fxs-rec { justify-content: flex-start; }\
+.fxs-rec { min-width: 0; justify-content: flex-start; border-top: 1px solid rgba(128,128,128,.18); padding-top: 10px; }\
+.fxs-rec > span { flex: 1 1 100%; }\
+.fxs-rec audio { width: 100%; }\
+.fxs-rec .btn { flex: 1 1 auto; margin: 0 !important; }\
 }\
 @media (max-width: 370px) {\
 .fxs-calls .td:nth-child(6) > .btn { flex-basis: 40%; }\
@@ -118,16 +130,19 @@ function reasonText(r, repeatMin) {
 }
 
 function parse(text, live) {
-	var calls = [], open = {}, reason = null;
+	var calls = [], open = {}, reason = null, sip = null;
 
 	function close(c, t, status) {
 		c.end = t;
 		c.status = status || (c.connected ? 'answered' : (c.dir == 'in' ? 'missed' : 'cancelled'));
 		delete open[c.number];
+		if (sip === c)
+			sip = null;
 	}
 
 	function closeAll(t) {
 		Object.keys(open).forEach(function(k) { close(open[k], t); });
+		sip = null;
 	}
 
 	function start(t, num, dir) {
@@ -162,16 +177,29 @@ function parse(text, live) {
 		case 'waiting':
 			target = start(t, num, 'in');
 			break;
+		case 'sipin':
+			closeAll(null);
+			sip = target = start(t, num, 'in');
+			target.connected = t;
+			break;
+		case 'sipdial':
 		case 'sipout':
 			closeAll(null);
-			target = start(t, num, 'out');
-			target.connected = t;
+			sip = target = start(t, num, 'out');
+			if (ev == 'sipout')
+				target.connected = t;
 			target.sip = true;
 			break;
+		case 'sipanswer':
+			target = sip;
+			if (target)
+				target.connected = t;
+			break;
 		case 'via':
-			if (calls.length)
-				calls[calls.length - 1].via = num;
-			return;
+			target = calls[calls.length - 1];
+			if (target)
+				target.via = num;
+			break;
 		case 'reason':
 			reason = { text: num, line: line };
 			return;
@@ -195,12 +223,21 @@ function parse(text, live) {
 		case 'failed':
 		case 'missed':
 		case 'elsewhere':
-			if (c)
+			if (c) {
 				close(c, t, ev);
+				if (ev == 'elsewhere')
+					sip = c;
+			}
 			break;
 		case 'hangup':
-			if (c)
-				close(c, t);
+			target = num ? c : sip || c;
+			if (target) {
+				if (target === sip && target.dir == 'in') {
+					target.connected = target.connected || target.end;
+					close(target, t, 'elsewhere');
+				} else
+					close(target, t);
+			}
 			break;
 		case 'ended':
 			if (c)
@@ -275,13 +312,27 @@ return view.extend({
 	recFiles: function(st) {
 		var map = {};
 
-		(st.files || []).forEach(function(f) { map[f.name] = f; });
+		(st.files || []).forEach(function(f) {
+			f.active = !!+st.active && st.last == f.name;
+			map[f.name] = f;
+		});
 		return map;
 	},
 
 	recBlob: function(f) {
 		return fs.read_direct(f.path, 'blob').then(function(b) {
-			return new Blob([ b ], { type: 'audio/wav' });
+			if (b.size <= 44 || (f.size && b.size < f.size))
+				throw new Error(_('Incomplete recording. Refresh the page and try again.'));
+			return b.slice(0, 44).arrayBuffer().then(function(header) {
+				var h = new DataView(header), size = b.size - 44;
+
+				if (h.getUint32(0) != 0x52494646 || h.getUint32(8) != 0x57415645 ||
+				    h.getUint32(36) != 0x64617461 || h.getUint16(20, true) != 1)
+					throw new Error(_('Invalid WAV recording.'));
+				h.setUint32(4, size + 36, true);
+				h.setUint32(40, size, true);
+				return new Blob([ header, b.slice(44) ], { type: 'audio/wav' });
+			});
 		});
 	},
 
@@ -289,6 +340,7 @@ return view.extend({
 		return this.recBlob(f).then(function(blob) {
 			var a = E('audio', { 'controls': '', 'autoplay': '', 'src': URL.createObjectURL(blob) });
 
+			a.addEventListener('loadedmetadata', function() { URL.revokeObjectURL(a.src); }, { once: true });
 			dom.content(box, a);
 		}).catch(function(e) {
 			dom.content(box, E('em', _('Could not load the recording: %s').format(e.message)));
@@ -302,6 +354,9 @@ return view.extend({
 			document.body.appendChild(a);
 			a.click();
 			document.body.removeChild(a);
+			window.setTimeout(function() { URL.revokeObjectURL(a.href); }, 60000);
+		}).catch(function(e) {
+			ui.addNotification(null, E('p', e.message), 'warning');
 		});
 	},
 
@@ -340,6 +395,8 @@ return view.extend({
 			return '';
 		if (!f)
 			return E('div', { 'class': 'fxs-rec' }, E('em', _('Recording not found. It may be on a USB stick that is not plugged in, or it was removed.')));
+		if (f.active)
+			return E('div', { 'class': 'fxs-rec' }, _('Recording in progress. Refresh after the call ends.'));
 		box = E('span');
 		return E('div', { 'class': 'fxs-rec' }, [
 			box,
@@ -403,15 +460,17 @@ return view.extend({
 			this.page = pages - 1;
 
 		dom.content(this.stats, [
-			[ _('Total calls'), all.length ],
-			[ _('Incoming'), count(function(c) { return c.dir == 'in' && c.status != 'blocked'; }) ],
-			[ _('Outgoing'), count(function(c) { return c.dir == 'out'; }) ],
+			[ _('Total calls'), all.length, _('Total') ],
+			[ _('Incoming'), count(function(c) { return c.dir == 'in' && c.status != 'blocked'; }), _('In') ],
+			[ _('Outgoing'), count(function(c) { return c.dir == 'out'; }), _('Out') ],
 			[ _('Missed'), count(isMissed) ],
 			[ _('Blocked'), count(function(c) { return c.status == 'blocked'; }) ]
 		].map(function(s) {
 			return E('div', { 'class': 'fxs-stat' }, [
 				E('div', { 'class': 'n' }, String(s[1])),
-				E('div', { 'class': 'l' }, s[0])
+				E('div', { 'class': 'l', 'title': s[0] }, s[2] ? [
+					E('span', { 'class': 'long' }, s[0]), E('span', { 'class': 'short' }, s[2])
+				] : s[0])
 			]);
 		}));
 
@@ -456,7 +515,7 @@ return view.extend({
 						E('div', { 'style': 'opacity: .75; font-size: .9em' }, reasonText(c.reason, +(uci.get('fxs', 'main', 'dnd_repeat') || 3))) : ''
 				]),
 				E('td', { 'class': 'td right' }, c.status == 'active' ? '' : [
-					dialable ? E('button', {
+					dialable && this.canDial ? E('button', {
 						'class': 'btn cbi-button-action',
 						'title': _('Ring the phone and call this number when you lift the handset'),
 						'click': L.bind(this.clickCall, this, c)
@@ -623,9 +682,10 @@ return view.extend({
 
 	render: function(data) {
 		var st = data[1] || {},
-		    live = [ 'calling', 'talking', 'ringing' ].indexOf(st.state) >= 0,
+		    live = st.sipcall || [ 'calling', 'talking', 'ringing' ].indexOf(st.state) >= 0,
 		    update = L.bind(function() { this.page = 0; this.refresh(); }, this);
 
+		this.canDial = st.enabled !== false;
 		this.calls = parse(data[0], live);
 		this.nameMap = this.names();
 		this.recMap = this.recFiles(data[3] || {});
@@ -634,7 +694,7 @@ return view.extend({
 
 		this.from = E('input', { 'type': 'date', 'class': 'cbi-input-text', 'change': update });
 		this.to = E('input', { 'type': 'date', 'class': 'cbi-input-text', 'change': update });
-		this.search = E('input', { 'type': 'search', 'class': 'cbi-input-text', 'placeholder': _('Search number or name'), 'input': update });
+		this.search = E('input', { 'type': 'search', 'class': 'cbi-input-text', 'placeholder': _('Name or number'), 'input': update });
 		this.type = E('select', { 'class': 'cbi-input-select', 'change': update }, [
 			E('option', { 'value': 'all' }, _('All calls')),
 			E('option', { 'value': 'in' }, _('Incoming')),

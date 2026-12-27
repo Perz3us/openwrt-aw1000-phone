@@ -32,6 +32,7 @@
 #include "si_line.h"
 #include "urc.h"
 #include "voip.h"
+#include "wav.h"
 
 #define POLL_MODEM_MS	500
 #define POLL_HOOK_MS	1000
@@ -77,7 +78,7 @@ struct fxsd {
 	struct slic s;
 	struct line line;
 	uint8_t ch;
-	int ringing, audio, verbose, wb, bridge, sip_audio, sipout;
+	int ringing, audio, verbose, wb, bridge, sip_audio, sipout, sip_answered;
 	int cid_mode, cid_pending, cid_before, test_ring, cad_phase, silent, ring_once;
 	int phone, ring_n, ring_quiet;
 	long long ring_sum;
@@ -501,7 +502,7 @@ static void op_ring(void *c, int on)
 	d->ringing = on;
 }
 
-static int rec_mode = REC_OFF, rec_stereo = 1, nrec_rules, rec_open, rec_full, rec_pruned, rec_usb, rec_missing;
+static int rec_mode = REC_OFF, rec_stereo = 1, rec_early, nrec_rules, rec_open, rec_full, rec_pruned, rec_usb, rec_missing;
 static long rec_flash_mb = 50, rec_usb_mb = 1000;
 static struct rec_rule rec_rules[REC_RULES_MAX];
 static char rec_dir[300], rec_want[256], rec_last[64];
@@ -515,7 +516,7 @@ static void rec_write_state(void)
 		return;
 	fprintf(f, "mode=%d\ndir=%s\nusb=%d\nused=%ld\nlimit=%ld\nfull=%d\npruned=%d\nlast=%s\nactive=%d\nwant=%s\nmissing=%d\n",
 		rec_mode, rec_dir, rec_usb, *rec_dir ? rec_dir_bytes(rec_dir) : 0L,
-		(rec_usb ? rec_usb_mb : rec_flash_mb) << 20, rec_full, rec_pruned, rec_last, rec_open,
+		(rec_usb ? rec_usb_mb : rec_flash_mb) << 20, rec_full, rec_pruned, rec_last, !!rec_open,
 		rec_want, rec_missing);
 	fclose(f);
 	rename(REC_STATE ".tmp", REC_STATE);
@@ -552,6 +553,7 @@ static void rec_load(void)
 	FILE *f = fopen(REC_FILE, "r");
 
 	nrec_rules = 0;
+	rec_early = 0;
 	rec_want[0] = 0;
 	while (f && fgets(line, sizeof(line), f)) {
 		line[strcspn(line, "\r\n")] = 0;
@@ -561,6 +563,8 @@ static void rec_load(void)
 			rec_mode = rec_parse_mode(v);
 		else if (sscanf(line, "format=%15s", v) == 1)
 			rec_stereo = strcmp(v, "mono") != 0;
+		else if (!strcmp(line, "early=1"))
+			rec_early = 1;
 		else if (sscanf(line, "flash_mb=%ld", &rec_flash_mb) == 1 || sscanf(line, "usb_mb=%ld", &rec_usb_mb) == 1)
 			continue;
 		else if (nrec_rules < REC_RULES_MAX && !strncmp(line, "rule=", 5)) {
@@ -606,7 +610,7 @@ static void rec_begin(struct fxsd *d, int src, const char *num)
 	char removed[8][64], name[64];
 	int gone;
 	int rate = src == REC_SRC_SIP ? (pcm_frame_samples(d->wb, sip_16k) == 320 ? 16000 : 8000) : d->wb ? 16000 : 8000;
-	long limit, need = (long)rate * (rec_stereo ? 4 : 2) * 60, room;
+	long limit, need = (long)rate * (rec_stereo ? 4 : 2) * 60 + WAV_HEADER, room;
 	time_t t = time(NULL);
 	struct tm tm;
 
@@ -712,16 +716,18 @@ static void apply_bridge(struct fxsd *d)
 		msg(LOG_ERR, "audio bridge %s failed", want ? "start" : "stop");
 	d->bridge = want;
 	pcmsock_live(want == 2);
-	if (want == 2 && voip_snap()->from_sip) {
-		op_log(d, "sipout", voip_snap()->number);
-		d->sipout = 1;
-	} else if (want != 2 && d->sipout) {
-		op_log(d, "hangup", "");
-		d->sipout = 0;
+	if (want == 2) {
+		d->sipout = voip_snap()->from_sip;
+		pcmsock_ringback(d->line.ringback && d->sipout && voip_snap()->st == VS_EARLY);
+		if (d->sipout)
+			op_log(d, "sipdial", voip_snap()->number);
+		if (rec_early && voip_snap()->st == VS_EARLY)
+			rec_begin(d, REC_SRC_SIP, voip_snap()->number);
+	} else {
+		if (d->sipout || d->sip_answered)
+			op_log(d, "hangup", "");
+		d->sipout = d->sip_answered = 0;
 	}
-	/* early media plays while the far end still rings, so wait for the answer */
-	if (want == 2 && voip_snap()->st != VS_EARLY)
-		rec_begin(d, REC_SRC_SIP, voip_snap()->number);
 }
 
 static void op_audio(void *c, int on)
@@ -1056,17 +1062,17 @@ static void op_log(void *c, const char *what, const char *num)
 	msg(LOG_INFO, "call %s", what);
 	if (f) {
 		fprintf(f, "%ld %s %s\n", (long)time(NULL), what, num ? num : "");
-		if ((!strcmp(what, "elsewhere") || !strcmp(what, "sipout")) && voip_snap()->who[0])
+		if ((!strcmp(what, "elsewhere") || !strcmp(what, "sipdial") || !strcmp(what, "sipin")) && voip_snap()->who[0])
 			fprintf(f, "%ld via %s\n", (long)time(NULL), voip_snap()->who);
 		sz = ftell(f);
 		fclose(f);
 	}
 	if (sz > CALL_LOG_MAX * 48)
 		trim_log();
-	run_hook(what, num);
+	run_hook(!strcmp(what, "sipdial") ? "sipout" : what, num);
 	if (!strcmp(what, "answered") || !strcmp(what, "connected"))
 		rec_begin(c, REC_SRC_LINE, num);
-	else if (rec_open && (!strcmp(what, "hangup") || !strcmp(what, "ended")))
+	else if (rec_open == REC_SRC_LINE + 1 && (!strcmp(what, "hangup") || !strcmp(what, "ended")))
 		rec_end(c);
 }
 
@@ -1837,6 +1843,7 @@ static void poll_modem(struct fxsd *d, unsigned long now)
 	if (client) {
 		const struct voip_snap *v = voip_snap();
 		int sip = voip_sip_audio(v);
+		int ringing = d->line.state == LS_RINGING;
 
 		line_modem(&d->line, c, voip_calls(v, c), now);
 		if (sip != d->sip_audio) {
@@ -1844,8 +1851,15 @@ static void poll_modem(struct fxsd *d, unsigned long now)
 			apply_bridge(d);
 			write_state(d);
 		}
-		if (sip && v->st != VS_EARLY)
+		if (sip && v->st != VS_EARLY && !d->sip_answered) {
+			pcmsock_ringback(0);
+			d->sip_answered = 1;
+			if (d->sipout)
+				op_log(d, "sipanswer", v->number);
+			else if (!ringing)
+				op_log(d, "sipin", v->number);
 			rec_begin(d, REC_SRC_SIP, v->number);
+		}
 		return;
 	}
 	if (modem_at("AT+CLCC", r, sizeof(r)) || !strstr(r, "OK"))

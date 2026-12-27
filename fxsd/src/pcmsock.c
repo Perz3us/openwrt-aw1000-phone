@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -16,6 +17,8 @@
 
 static int afd = -1, lfd = -1, cfd = -1, wb, native, frame_n, quit, live, running;
 static uint32_t stats[4];
+static int ringback;
+static unsigned int tone_pos;
 static pthread_t thread;
 static char sock_path[108];
 
@@ -76,6 +79,34 @@ static void drop_client(void)
 	cfd = -1;
 }
 
+void pcmsock_ringback(int on)
+{
+	__atomic_store_n(&ringback, on, __ATOMIC_RELEASE);
+}
+
+static void fill_silence(int16_t *pcm, int n)
+{
+	unsigned int rate = frame_n * 50;
+	int i;
+
+	if (!__atomic_load_n(&ringback, __ATOMIC_ACQUIRE)) {
+		tone_pos = 0;
+		return;
+	}
+	for (i = 0; i < n; i++)
+		if (pcm[i] > 128 || pcm[i] < -128) {
+			pcmsock_ringback(0);
+			tone_pos = 0;
+			return;
+		}
+	for (i = 0; i < n; i++) {
+		if (tone_pos < rate)
+			pcm[i] = (int16_t)(5000 * sin(2 * M_PI * 425 * tone_pos / rate));
+		if (++tone_pos == 5 * rate)
+			tone_pos = 0;
+	}
+}
+
 static void from_modem(int16_t *frame, int *nf, struct pcm_down *down)
 {
 	uint32_t pairs[640];
@@ -89,6 +120,7 @@ static void from_modem(int16_t *frame, int *nf, struct pcm_down *down)
 	for (i = 0; i < n; i++)
 		s[i] = (int16_t)(pairs[i] & 0xffff);
 	k = pcm_from_modem(down, wb, native, s, n, d);
+	fill_silence(d, k);
 	recorder_push(REC_SIDE_CALLER, d, k);
 	for (i = 0; i < k; i++) {
 		frame[(*nf)++] = d[i];
@@ -143,6 +175,7 @@ static void *run(void *arg)
 		int on = __atomic_load_n(&live, __ATOMIC_ACQUIRE);
 
 		if (on != was) {
+			tone_pos = 0;
 			memset(&down, 0, sizeof(down));
 			memset(&up, 0, sizeof(up));
 			nf = 0;
@@ -207,6 +240,8 @@ fail:
 
 void pcmsock_live(int on)
 {
+	if (!on)
+		pcmsock_ringback(0);
 	__atomic_store_n(&live, on, __ATOMIC_RELEASE);
 }
 

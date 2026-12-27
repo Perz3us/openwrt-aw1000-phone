@@ -79,6 +79,33 @@ static void test_socket(const char *dir, int wb, int native, int want)
 	r = recv(c, got, sizeof(got), 0);
 	assert(r == want * 2);
 
+	memset(pairs, 0, sizeof(pairs));
+	if (wb && !native) {
+		assert(write(dev, pairs, 1280) == 1280);
+		assert(recv(c, got, sizeof(got), 0) == want * 2);
+	}
+	pcmsock_ringback(1);
+	for (i = 0; i < 4; i++) {
+		int bytes = wb ? 1280 : 640;
+
+		if (i == 1)
+			pairs[10] = 4000;
+		if (i == 2)
+			pairs[10] = 0;
+		if (i == 3) {
+			pcmsock_ringback(1);
+			pcmsock_ringback(0);
+		}
+		assert(write(dev, pairs, bytes) == bytes);
+		assert(recv(c, got, sizeof(got), 0) == want * 2);
+		if (i == 0)
+			assert(got[4] > 2000);
+		else if (i == 1)
+			assert(got[wb && !native ? 5 : 10] > 0 && !got[20]);
+		else
+			assert(!memcmp(got, pairs, want * 2));
+	}
+
 	pcmsock_live(0);
 	close(c);
 	close(dev);

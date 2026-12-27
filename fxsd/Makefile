@@ -3,7 +3,7 @@ WERROR ?= -Werror
 override CFLAGS += -std=gnu11 -Wall -Wextra $(WERROR)
 SRC := src/cid.c src/clcc.c src/line.c src/si3226x.c src/si_line.c src/patch.c src/aw1000_cfg.c src/bringup.c
 FXSD_SRC := src/fxsd_main.c src/fxsdev.c src/modem.c src/voip.c src/voip_map.c src/sipmap.c src/pcmsock.c src/urc.c src/country.c src/netsvc.c src/rules.c src/schedule.c src/contacts.c src/alarm.c src/rec.c src/wav.c src/recorder.c
-FXSD_LIBS := -lubus -lubox -lpthread
+FXSD_LIBS := -lubus -lubox -lpthread -lm
 
 all: build/fxsd build/fxs-bringup
 
@@ -23,7 +23,7 @@ test: tests/test_line.c src/line.c src/clcc.c src/rules.c $(wildcard src/*.h)
 	./build/test_sipmap
 	$(CC) $(CFLAGS) -o build/test_voip_map tests/test_voip_map.c src/voip_map.c
 	./build/test_voip_map
-	$(CC) $(CFLAGS) -o build/test_pcmsock tests/test_pcmsock.c src/pcmsock.c src/recorder.c src/wav.c -lpthread
+	$(CC) $(CFLAGS) -o build/test_pcmsock tests/test_pcmsock.c src/pcmsock.c src/recorder.c src/wav.c -lpthread -lm
 	./build/test_pcmsock
 	$(CC) $(CFLAGS) -o build/test_netsvc tests/test_netsvc.c src/netsvc.c
 	./build/test_netsvc

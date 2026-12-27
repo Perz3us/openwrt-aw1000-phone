@@ -91,7 +91,24 @@ var css = '\
 .fxs-phone .fxs-peer { margin-top: 6px; opacity: .75; min-height: 1.2em; font-variant-numeric: tabular-nums; }\
 .fxs-phone .fxs-timer { font-size: 1.6em; font-weight: bold; color: #2e8b3e; min-height: 1.2em; font-variant-numeric: tabular-nums; }\
 @keyframes fxs-blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }\
-.fxs-switch { min-width: 170px; font-size: 1.05em; }\
+.fxs-update:empty { display: none; }\
+.fxs-port { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; }\
+.fxs-port .cbi-value-description { flex: 1 1 210px; margin: 0; }\
+.fxs-app #view .fxs-port .fxs-switch { margin: 0; }\
+.fxs-app #view .fxs-top .fxs-kv { margin: 0; font-variant-numeric: tabular-nums; }\
+.fxs-app #view .fxs-section[hidden] { display: none !important; }\
+.fxs-phone .fxs-peer:empty, .fxs-phone .fxs-timer:empty { display: none; }\
+@media (min-width: 821px) {\
+.fxs-top { padding: 18px 20px 18px 0; }\
+.fxs-app #view .fxs-section > :is(.fxs-row, .fxs-actions, .fxs-update, p) { margin-inline: 20px; padding-inline: 0; }\
+.fxs-app #view .fxs-section { padding-bottom: 16px; }\
+.fxs-app #view .fxs-section > h3 { margin-bottom: 12px; }\
+.fxs-app #view .fxs-top .fxs-kv .td { padding: 9px 14px; vertical-align: middle; }\
+.fxs-app #view .fxs-top .fxs-kv .td:first-child { width: 28%; font-weight: 600; }\
+}\
+@media (prefers-reduced-motion: reduce) {\
+.fxs-phone * { animation: none !important; transition: none !important; }\
+}\
 @keyframes fxs-shake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }\
 @keyframes fxs-wave { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0; } }\
 @keyframes fxs-pulse { 0%,100% { opacity: 0; } 50% { opacity: 1; } }\
@@ -100,7 +117,7 @@ var css = '\
 .fxs-bars i:nth-child(1) { height: 4px; } .fxs-bars i:nth-child(2) { height: 7px; } .fxs-bars i:nth-child(3) { height: 10px; } .fxs-bars i:nth-child(4) { height: 12px; }\
 .fxs-bars i.on { background: #3fb950; }\
 .fxs-footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid rgba(128,128,128,.25); text-align: center; font-size: 90%; opacity: .75; line-height: 1.7; }\
-@media (max-width: 600px) {\
+@media (max-width: 820px) {\
 .fxs-top { display: block; }\
 .fxs-phone { width: auto; display: grid; grid-template-columns: 84px 1fr; grid-template-rows: 1fr auto auto auto 1fr; column-gap: 16px; align-items: center; justify-items: start; text-align: left; margin-bottom: 16px; }\
 .fxs-phone svg { width: 84px; height: 72px; grid-row: 1 / 6; }\
@@ -109,7 +126,6 @@ var css = '\
 .fxs-phone .fxs-timer { grid-row: 4; }\
 .fxs-phone .fxs-state { margin-top: 0; font-size: 15px; }\
 .fxs-phone .fxs-peer, .fxs-phone .fxs-timer { min-height: 0; margin-top: 4px; padding-left: 4px; }\
-.fxs-phone .fxs-peer:empty, .fxs-phone .fxs-timer:empty { display: none; }\
 #view .fxs-switch { width: 100% !important; }\
 .fxs-row > select { flex: 1 1 140px; }\
 .fxs-row > .btn { flex: 1 1 100px; }\
@@ -201,11 +217,13 @@ function lineRows(st) {
 
 function statusRows(st) {
 	var rows = [
-		[ _('Line'), stateText[st.state] || st.state ],
+		[ _('Line'), st.sipcall ? _('SIP call') : st.enabled === false && st.state == 'idle' ? _('Idle') : stateText[st.state] || st.state ],
 		[ _('My number'), st.own || E('a', { 'href': L.url('admin/services/fxs/settings') }, _('unknown, set it in Settings')) ],
-		[ _('Handset'), st.offhook ? _('off hook') : _('on hook') ],
 		[ _('Audio'), !st.running ? '-' : (st.hd ? _('HD (16 kHz)') : _('Normal (8 kHz)')) ]
 	];
+
+	if (st.enabled !== false)
+		rows.splice(2, 0, [ _('Handset'), st.offhook ? _('Off hook') : _('On hook') ]);
 
 	if (st.running && st.sip)
 		rows.push([ _('SIP calling'), st.sip < 2 ? _('Waiting for %s, the phone uses the modem directly').format(st.siptitle || _('the SIP service')) :
@@ -213,7 +231,7 @@ function statusRows(st) {
 
 	if (st.running && st.dnd)
 		rows.push([ _('Do not disturb'), st.silent ? _('On, a call is coming in without ringing') :
-			_('On, see Quiet below') ]);
+			_('On') ]);
 
 	if (st.running && st.recmode && st.recmode != 'off')
 		rows.push([ _('Call recording'), st.recactive ? _('Recording this call') : st.recfull ?
@@ -223,7 +241,7 @@ function statusRows(st) {
 	if (st.running && st.service === 0)
 		rows.push([ _('Mobile service'), _('No mobile service, the phone cannot make calls. Emergency calls may still work.') ]);
 
-	if (st.running)
+	if (st.running && st.enabled !== false)
 		rows.push([ _('Phone on the line'), st.phone === 1 ? _('Yes') : st.phone === 0 ?
 			_('Not found, check that a phone is plugged in') : _('Not checked yet. Press Ring the phone to check.') ]);
 
@@ -232,7 +250,8 @@ function statusRows(st) {
 	if (st.signal && st.signal != '-')
 		rows.push([ _('Signal'), signalText(+st.signal) ]);
 
-	rows.push([ _('Number'), [ 'ringing', 'calling', 'talking' ].indexOf(st.state) >= 0 && st.peer ? st.peer : '-' ]);
+	if (st.peer && (st.sipcall || [ 'ringing', 'calling', 'talking' ].indexOf(st.state) >= 0))
+		rows.push([ _('Number'), st.peer ]);
 	if (!st.running || !st.module || !st.patch)
 		rows = rows.concat([
 			[ _('Service running'), yesno(st.running) ],
@@ -269,26 +288,28 @@ return view.extend({
 	},
 
 	updatePhone: function(st) {
-		var s = phoneState(st);
-		var off = st.running && (st.offhook || [ 'dialtone', 'digits', 'calling', 'talking', 'busy' ].indexOf(s) >= 0);
+		var s = st.sipcall ? 'talking' : phoneState(st);
+		var off = st.running && !st.sipcall && (st.offhook || [ 'dialtone', 'digits', 'calling', 'talking', 'busy' ].indexOf(s) >= 0);
 
 		this.phone.className = 'fxs-phone ' + s + (off ? ' offhook' : '') + (st.enabled === false ? ' disabled' : '');
-		this.phoneLabel.textContent = st.enabled === false ? (st.running ? _('Phone port off, SIP only') : _('Phone port off')) : (stateText[s] || s);
+		this.phoneLabel.textContent = st.sipcall ? _('SIP call') : st.enabled === false ? (st.sipon && st.running ? _('SIP only') : _('Port off')) : (stateText[s] || s);
 		this.phonePeer.textContent = (s === 'ringing' || s === 'calling' || s === 'talking') && st.peer ? st.peer : '';
 		this.phoneTimer.textContent = s === 'talking' && st.duration != null ? fmtDuration(st.duration) : '';
 
-		this.toggle.textContent = st.enabled === false ? (st.sipon ? _('Phone port: OFF, SIP only') : _('Phone port: OFF')) : _('Phone port: ON');
-		this.toggle.className = 'btn fxs-switch ' + (st.enabled === false ? 'cbi-button-negative' : 'cbi-button-positive');
-		this.toggleNote.textContent = !st.sipon ? '' : st.enabled === false ?
-			_('The RJ11 phone is off. Calls ring only on SIP phones and apps.') :
-			_('Turn the port off to use only SIP phones and apps. SIP calls keep working.');
+		this.enabled = st.enabled !== false;
+		this.dialBox.hidden = this.lineBox.hidden = !this.enabled;
+		this.toggle.disabled = !!(this.switching || st.sipcall || st.offhook || st.testring || [ 'calling', 'talking', 'ringing' ].indexOf(s) >= 0);
+		if (!this.switching)
+			this.toggle.textContent = this.enabled ? _('Disable RJ11') : _('Enable RJ11');
+		this.toggle.className = 'btn fxs-switch ' + (this.enabled ? 'cbi-button-negative' : 'cbi-button-action');
+		this.toggleNote.textContent = !st.sipon ? '' : this.enabled ?
+			_('SIP calls will still work if you disable the port.') : _('Calls ring on SIP phones and apps only.');
 
 		if (this.ringBtn) {
 			this.ringBtn.textContent = st.testring ? _('Stop ringing') : _('Ring the phone');
 			this.ringBtn.className = 'btn ' + (st.testring ? 'cbi-button-negative' : 'cbi-button-action');
-			this.ringBtn.disabled = !st.running || (!st.testring && (st.state !== 'idle' || st.offhook));
+			this.ringBtn.disabled = !this.enabled || !!st.sipcall || !st.running || (!st.testring && (st.state !== 'idle' || st.offhook));
 		}
-		this.enabled = st.enabled !== false;
 	},
 
 	renderGuard: function(st) {
@@ -386,7 +407,7 @@ return view.extend({
 			return _('Quiet until you end it. The phone rings only for Important contacts and the Always ring list.');
 		if (q.scheduled)
 			return _('Quiet now because of a Do not disturb window or holiday.');
-		return _('Not quiet. The phone rings as normal.');
+		return _('Do not disturb is off.');
 	},
 
 	updateQuiet: function(q) {
@@ -434,12 +455,12 @@ return view.extend({
 			E('option', { 'value': '-1' }, _('Until I end it'))
 		]);
 		this.quietTime = E('input', { 'type': 'time', 'value': '06:00', 'class': 'cbi-input-text', 'style': 'width: auto; display: none' });
-		this.quietStart = E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'handleQuiet', null) }, _('Go quiet'));
+		this.quietStart = E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'handleQuiet', null) }, _('Turn on'));
 		this.quietEnd = E('button', { 'class': 'btn cbi-button-negative', 'click': ui.createHandlerFn(this, 'handleQuiet', 0) }, _('End now'));
 		this.quietCalls = E('div');
 
-		return E('div', { 'class': 'cbi-section' }, [
-			E('h3', _('Quiet')),
+		return E('div', { 'class': 'cbi-section fxs-section' }, [
+			E('h3', _('Do not disturb')),
 			this.quietText,
 			E('div', { 'class': 'fxs-row', 'style': 'display: flex; flex-wrap: wrap; gap: 8px; align-items: center' },
 				[ this.quietPick, this.quietTime, this.quietStart, this.quietEnd ]),
@@ -450,7 +471,7 @@ return view.extend({
 	dialSection: function() {
 		var num = E('input', { 'type': 'tel', 'class': 'cbi-input-text', 'placeholder': _('Number to call') });
 
-		return E('div', { 'class': 'cbi-section' }, [
+		return E('div', { 'class': 'cbi-section fxs-section' }, [
 			E('h3', _('Call a number')),
 			E('p', { 'class': 'cbi-section-descr' }, _('The phone rings. Lift the handset within 30 seconds and the number is dialed.')),
 			E('div', { 'class': 'fxs-row', 'style': 'display: flex; flex-wrap: wrap; gap: 8px; align-items: center' }, [
@@ -476,14 +497,16 @@ return view.extend({
 	handleToggle: function() {
 		var want = !this.enabled;
 
+		this.switching = true;
 		this.toggle.disabled = true;
 		this.toggle.textContent = want ? _('Starting…') : _('Stopping…');
 		return callSetEnabled(want).then(L.bind(function() {
 			return callStatus();
 		}, this)).then(L.bind(function(st) {
+			this.switching = false;
 			this.updatePhone(st || {});
-			this.toggle.disabled = false;
 		}, this)).catch(L.bind(function(e) {
+			this.switching = false;
 			this.toggle.disabled = false;
 			ui.addNotification(null, E('p', _('Could not change the phone port: %s').format(e.message)));
 		}, this));
@@ -557,8 +580,14 @@ return view.extend({
 		this.phone.appendChild(this.phonePeer);
 		this.phone.appendChild(this.phoneTimer);
 		this.toggle = E('button', { 'click': ui.createHandlerFn(this, 'handleToggle') });
-		this.toggleNote = E('div', { 'class': 'cbi-value-description', 'style': 'margin-top: 6px' });
+		this.toggleNote = E('div', { 'class': 'cbi-value-description' });
 		this.ringBtn = E('button', { 'click': ui.createHandlerFn(this, 'handleRingTest') });
+		this.dialBox = this.dialSection();
+		this.lineBox = E('div', { 'class': 'cbi-section fxs-section' }, [
+			E('h3', _('Line test')),
+			lineTable,
+			E('div', { 'class': 'fxs-actions', 'style': 'margin-top: 10px' }, this.ringBtn)
+		]);
 		this.updatePhone(st);
 
 		window.setTimeout(L.bind(this.updateQuiet, this, data[2] || {}), 0);
@@ -583,38 +612,34 @@ return view.extend({
 		return E([], [
 			E('style', {}, css),
 			E('h2', _('Phone (RJ11)')),
-			E('div', { 'class': 'cbi-map-descr' }, _('Use a normal telephone on the RJ11 port to make and receive calls with the SIM.')),
+			E('div', { 'class': 'cbi-map-descr' }, _('Make and receive calls with your SIM using an RJ11 telephone or a SIP phone.')),
 			guard,
 			E('div', { 'class': 'cbi-section' }, [
 				E('div', { 'class': 'fxs-top' }, [
 					this.phone,
 					E('div', { 'style': 'flex: 1; min-width: min(280px, 100%)' }, [
-						E('div', { 'style': 'margin-bottom: 12px' }, [ this.toggle, this.toggleNote ]),
+						E('div', { 'class': 'fxs-port' }, [ this.toggle, this.toggleNote ]),
 						statusTable
 					])
 				])
 			]),
-			this.dialSection(),
+			this.dialBox,
 			this.quietSection(),
-			E('div', { 'class': 'cbi-section' }, [
-				E('h3', _('Line test')),
-				lineTable,
-				E('div', { 'class': 'fxs-actions', 'style': 'margin-top: 10px' }, this.ringBtn)
-			]),
-			E('div', { 'class': 'cbi-section' }, [
+			this.lineBox,
+			E('div', { 'class': 'cbi-section fxs-section' }, [
 				E('h3', _('Backup')),
-				E('div', { 'class': 'cbi-value-description', 'style': 'margin-bottom: 10px' },
+				E('p', { 'class': 'cbi-section-descr' },
 					_('Save or load the phone settings, speed dial, blocked numbers and call history.')),
 				E('div', { 'class': 'fxs-actions' }, [
 					E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'handleBackup') }, _('Save backup')),
 					E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'handleRestore') }, _('Restore backup'))
 				])
 			]),
-			E('div', { 'class': 'cbi-section' }, [
+			E('div', { 'class': 'cbi-section fxs-section' }, [
 				E('h3', _('Update')),
-				E('div', { 'class': 'cbi-value-description', 'style': 'margin-bottom: 10px' },
+				E('p', { 'class': 'cbi-section-descr' },
 					_('Check GitHub for a new version of fxsd and this page. A new driver still has to be installed by hand.')),
-				this.updateBox = E('div', { 'style': 'margin-bottom: 10px' }),
+				this.updateBox = E('div', { 'class': 'fxs-update' }),
 				E('div', { 'class': 'fxs-actions' },
 					E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'handleUpdateCheck') }, _('Check for update')))
 			]),

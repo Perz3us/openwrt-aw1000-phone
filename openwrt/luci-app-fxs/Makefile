@@ -4,7 +4,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-fxs
-PKG_VERSION:=0.11.0
+PKG_VERSION:=0.11.1
 PKG_RELEASE:=1
 PKG_LICENSE:=GPL-2.0-only
 PKG_MAINTAINER:=perz3us
@@ -37,7 +37,7 @@ endef
 define Package/luci-app-fxs/postinst
 #!/bin/sh
 [ -n "$$IPKG_INSTROOT" ] || {
-	touch /www/luci-static/resources/view/fxs/*.js
+	touch /www/luci-static/resources/view/fxs/*.js /www/luci-static/resources/fxs/tabs.js
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 	/etc/init.d/rpcd reload
 }

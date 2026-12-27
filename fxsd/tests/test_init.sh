@@ -177,8 +177,9 @@ format=stereo
 flash_mb=80
 usb_mb=1000
 rule=always 0772" ]'
-printf '%s\n' fxs.main.rec_dir=/mnt/sda1/calls/ >> "$store"
+printf '%s\n' fxs.main.rec_early=1 fxs.main.rec_dir=/mnt/sda1/calls/ >> "$store"
 run_init
+check "SIP ringing can be recorded by request" 'grep -qx "early=1" /var/run/fxsd.rec'
 check "a recording folder is passed on" 'grep -qx "dir=/mnt/sda1/calls" /var/run/fxsd.rec'
 for bad in /etc/calls /mnt/../etc '/mnt/a b' '/mnt/x;reboot' /mnt/ /mnt/a/b/c/d /root/a/b/c /mnt//x; do
 	sed -i '/^fxs.main.rec_dir=/d' "$store"
